@@ -1,0 +1,59 @@
+module commands.policy
+use domain.policy
+
+feature RestrictCommands
+  architecture
+    +---------+       +-----------+
+    | Runner  |------>| Policy    |
+    +---------+       +-----+-----+
+                            |
+                            v
+                     +--------------+
+                     | Command      |
+                     | enforcement  |
+                     +--------------+
+
+  relationships none:
+    Commands are checked as inputs and are not retained domain entities.
+
+  input: CommandRequest
+  output: CommandDecision
+
+  operation Check(request: CommandRequest, policy: domain.policy.CommandPolicy) -> CommandDecision
+    MUST evaluate command deny rules before process launch.
+    MUST evaluate configured allow exceptions before deny rules using Ranch's documented matching semantics.
+    MUST parse command chains, nested shell payloads, and documented command wrappers before launch.
+    MUST distinguish static preflight checks from runtime child-process enforcement.
+    MUST report the platform and runtime-exec-policy limits for multi-token rules.
+    MUST reject argv-aware runtime enforcement when Ranch has no backend implementation for the configured platform.
+    MUST NOT report command preflight as proof that dynamic or arbitrary interpreter payloads are safe.
+
+  decision runtime-command-policy
+    if command matches a deny rule not overridden by an allow rule -> reject CommandDenied
+    if argv policy requested and Ranch has no backend for it -> reject UnsupportedSetting
+    if command passes preflight -> allow sandbox launch
+    else -> reject InvalidCommand
+
+  example command-chain
+    Request command is "ls && git push origin main" and git push is denied.
+    => Reject the full command before launch.
+
+  example runtime-platform-gap
+    A macOS policy denies the multi-token command "git push" launched later by an agent child process.
+    => Ranch reports that argv-aware child-process enforcement is unavailable on macOS until Ranch implements and validates that backend; it does not claim the rule is enforced for the child command.
+
+type CommandRequest = {
+  argv: [Text],
+  shell_text: ?Text
+}
+
+enum CommandDecisionKind
+  Allow
+  Deny
+  Unsupported
+
+type CommandDecision = {
+  kind: CommandDecisionKind,
+  reason: Text,
+  matched_rule: ?domain.policy.CommandPattern
+}

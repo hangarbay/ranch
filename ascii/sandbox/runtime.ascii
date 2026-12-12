@@ -1,0 +1,103 @@
+module sandbox.runtime
+use domain.policy
+use domain.events
+use sandbox.capabilities
+use network.policy
+use filesystem.policy
+use commands.policy
+use ssh.policy
+use platform.capabilities
+use network.gate
+
+feature RunCommandInSandbox
+  architecture
+    +--------------------+       +--------------------+
+    | Ranch operator     |------>| Ranch runner       |
+    +--------------------+       +---------+----------+
+                                            |
+                                            v
+                                   +------------------+
+                                   | Ranch sandbox    |
+                                   | manager          |
+                                   +--------+---------+
+                                            |
+                                            v
+                                   +------------------+
+                                   | OS sandboxed     |
+                                   | command          |
+                                   +------------------+
+
+  relationships none:
+    A run owns runtime resources, but this feature's contract is command execution and cleanup.
+
+  input: RunRequest
+  output: RunResult
+
+  operation Run(request: RunRequest) -> RunResult
+    MUST validate the Ranch command policy before constructing the sandboxed command.
+    MUST run only the command prepared by Ranch's initialized sandbox runtime.
+    MUST execute the command within Ranch's macOS or Linux OS sandbox enforcement backend.
+    MUST route live-approvable network traffic through the Ranch gate whose rules can update during the run.
+    MUST preserve command argument boundaries and MUST use a documented, safely quoted execution form when a shell is required.
+    MUST pass the configured working directory to the child process.
+    MUST inherit interactive stdin, stdout, and stderr for the initial CLI execution mode.
+    MUST return the child exit code and distinguish it from setup and sandbox errors.
+    MUST apply configured port exposures before initializing Ranch enforcement components.
+    MUST release Ranch enforcement resources after success, failure, and cancellation.
+    MUST propagate cancellation to the child process and wait for its termination.
+    MUST NOT start a command when config validation, policy planning, platform checks, helper setup, or enforcement initialization fails.
+    MUST remove environment variables that can inject host libraries into child processes, including LD_* and DYLD_* variables where applicable.
+    MUST report Ranch enforcement limitations applicable to the selected platform and runtime mode.
+
+  question command-shape
+    Should the first command interface accept argv only, a shell command string, or both?
+    This blocks exact quoting semantics and command-policy preflight boundaries.
+
+  question interactive-mode
+    Should the initial Ranch release provide direct terminal execution only, or wait for the embedded PTY and Bubble Tea review cockpit?
+    This blocks TTY ownership, signal forwarding, and the implementation milestone boundary.
+
+  question policy-and-gate-process-boundary
+    Which network gate protocol and process boundary should Ranch use so approval updates reach the running gate without granting the sandboxed process control over its policy?
+    This blocks IPC, gate ownership, and the trust boundary.
+
+  sequence run-command
+    +------+     +-------+     +-------+
+    | User |---->| Ranch |---->| Child |
+    +--+---+     +---+---+     +---+---+
+       |             |             |
+       | Run         |             |
+       |------------>|             |
+       |             | launch      |
+       |             |------------>|
+       |             | exit status |
+       |             |<------------|
+       | result      |             |
+       |<------------|             |
+       |             |             |
+
+  example manager-init-failure
+    Ranch sandbox initialization fails while starting required network gates or OS enforcement.
+    => Run returns SandboxUnavailable and does not start the child command.
+
+type RunRequest = {
+  command: [Text],
+  working_directory: Text,
+  config: domain.policy.RanchConfig,
+  cancellation_requested: Boolean
+}
+
+type RunResult = {
+  exit_code: ?Integer,
+  error: ?RunError,
+  blocked_requests: [domain.events.BlockedRequest]
+}
+
+enum RunError
+  InvalidCommand
+  CommandDenied
+  SandboxUnsupported
+  SandboxUnavailable
+  HelperUnavailable
+  ProcessStartFailed
+  ProcessCancelled

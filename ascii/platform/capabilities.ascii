@@ -1,0 +1,51 @@
+module platform.capabilities
+use domain.policy
+
+feature ApplyPlatformSandbox
+  architecture
+    +---------+       +--------------+
+    | Ranch   |------>| OS backend   |
+    +---------+       +------+-------+
+                             |
+                   +---------+---------+
+                   v                   v
+             +-----------+       +-----------+
+             | macOS     |       | Linux     |
+             | Seatbelt  |       | bwrap     |
+             +-----------+       +-----------+
+
+  relationships none:
+    Platform backends are Ranch-owned enforcement implementations.
+
+  input: PlatformRequest
+  output: PlatformResult
+
+  MUST implement OS sandbox construction within Ranch's platform backends.
+  MUST report unsupported platforms and missing platform prerequisites before launching the child.
+  MUST independently implement and validate macOS Seatbelt and Linux namespace, filesystem, network, and syscall enforcement capabilities selected for Ranch.
+  MUST report that runtime capabilities vary by OS version, kernel, and container environment.
+  MUST NOT claim this sandbox is a security boundary against determined hostile code beyond the stated threat model.
+  MUST implement device modes only where Ranch provides enforcement for them.
+  MUST implement macOS Mach/XPC allowances only on macOS.
+  MUST enforce Linux helper setup requirements before command launch.
+
+  question platform-matrix
+    Which OS releases, Linux distributions, kernel versions, and container environments are officially supported by Ranch?
+    This blocks the support matrix and integration test targets.
+
+  example unsupported-platform
+    Ranch detects a host platform without a supported Ranch enforcement backend.
+    => Ranch returns UnsupportedPlatform and does not launch the command.
+
+type PlatformRequest = {
+  operating_system: Text,
+  kernel: Text,
+  device_policy: domain.policy.DevicePolicy,
+  platform_policy: domain.policy.PlatformPolicy
+}
+
+type PlatformResult = {
+  supported: Boolean,
+  capabilities: [Text],
+  limitations: [Text]
+}

@@ -1,0 +1,103 @@
+module domain.policy
+
+type DomainPattern = Text
+type PathPattern = Text
+type CommandPattern = Text
+type HostPattern = Text
+type Port = Integer
+
+enum GreyZoneAction
+  Deny
+  Proxy
+
+enum RuntimeExecPolicy
+  Path
+  Argv
+
+enum DeviceMode
+  Auto
+  Minimal
+  Host
+
+type RanchConfig = {
+  network: NetworkPolicy,
+  filesystem: FilesystemPolicy,
+  commands: CommandPolicy,
+  ssh: SSHPolicy,
+  devices: DevicePolicy,
+  platform: PlatformPolicy,
+  runtime: RuntimePolicy
+}
+
+type NetworkPolicy = {
+  allowed_domains: [DomainPattern],
+  denied_domains: [DomainPattern],
+  allow_unix_sockets: [PathPattern],
+  allow_all_unix_sockets: Boolean,
+  allow_local_binding: Boolean,
+  allow_local_outbound: ?Boolean,
+  allow_local_outbound_ports: [Port],
+  upstream_http_proxy: ?Text,
+  grey_zone_action: GreyZoneAction
+}
+
+type FilesystemPolicy = {
+  allow_execute: [PathPattern],
+  allow_read: [PathPattern],
+  allow_write: [PathPattern],
+  deny_read: [PathPattern],
+  deny_write: [PathPattern],
+  default_deny_read: Boolean,
+  strict_deny_read: Boolean,
+  allow_git_config: Boolean
+}
+
+type CommandPolicy = {
+  allow: [CommandPattern],
+  deny: [CommandPattern],
+  use_defaults: Boolean,
+  runtime_exec_policy: RuntimeExecPolicy,
+  shared_binary_runtime_deny_acknowledgements: [Text]
+}
+
+type SSHPolicy = {
+  allowed_hosts: [HostPattern],
+  denied_hosts: [HostPattern],
+  allowed_commands: [CommandPattern],
+  denied_commands: [CommandPattern],
+  allow_all_commands: Boolean,
+  inherit_command_denies: Boolean
+}
+
+type DevicePolicy = {
+  mode: DeviceMode,
+  allowed_paths: [PathPattern]
+}
+
+type PlatformPolicy = {
+  macos_mach_lookup: [Text],
+  macos_mach_register: [Text],
+  allow_pty: Boolean,
+  wsl_interop: ?Boolean
+}
+
+type RuntimePolicy = {
+  debug: Boolean,
+  monitor_violations: Boolean,
+  expose_ports: [Port],
+  execution_model: Text
+}
+
+enum ConfigError
+  ParseFailure
+  InvalidPolicy
+  UnsupportedSetting
+  ConfigNotFound
+  ConfigCycle
+  ConfigDepthExceeded
+
+type PolicyDecision = {
+  allowed: Boolean,
+  reason: Text,
+  matched_rule: ?Text
+}

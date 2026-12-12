@@ -1,0 +1,113 @@
+module network.gate
+use domain.policy
+use domain.events
+
+feature RanchLiveNetworkGate
+  architecture
+    +---------+       +----------+
+    | Process |------>| Gate     |
+    +---------+       +----+-----+
+                           |
+                   +-------+-------+
+                   v               v
+                +------+       +-------+
+                |Rules |       |Events |
+                +------+       +-------+
+
+  relationships
+    +-----------------+ composition 1..* NetworkGrant
+    | Ranch gate      |--------------------------->| NetworkGrant |
+    +-----------------+                            +--------------+
+
+  input: GateRequest
+  output: GateDecision
+
+  state grants: [NetworkGrant]
+
+  MUST own the mutable network allow/deny decisions for every request advertised as live-reviewable.
+  MUST deny each request before approval when no matching grant exists.
+  MUST allow the user to approve a blocked target by adding a grant while the agent process remains running.
+  MUST apply a new session grant to the next matching request without restarting the agent or OS sandbox.
+  MUST scope session grants to the active Ranch session unless an explicit persistent approval action is selected.
+  MUST evaluate hard-deny rules before allow grants.
+  MUST NOT permit a grant to match a broader target than the approved target without an explicit broader-scope confirmation.
+  MUST preserve the first blocked attempt as a denial event even when a later request is granted.
+  MUST emit a review event containing target, protocol, port, session, and grant scope.
+  MUST NOT allow the sandboxed process to modify gate grants directly.
+  MUST reject new grants after the session has terminated.
+  MUST make grant updates atomic with respect to concurrent requests.
+
+  operation Decide(request: GateRequest) -> GateDecision
+    MUST return Denied and emit a review event when no grant matches.
+    MUST return Allowed when a grant matches and no hard-deny rule matches.
+    MUST return Denied when a hard-deny rule matches, even if an allow grant matches.
+
+  operation Approve(event: domain.events.BlockedRequest, scope: GrantScope) -> ApprovalResult
+    MUST reject events from a different or terminated session.
+    MUST atomically add a grant matching the selected event target and requested scope.
+    MUST return Applied only after subsequent matching requests can observe the grant.
+    MUST return ApprovalRejected when the event target cannot be safely represented by the gate rule format.
+
+  sequence approve-next-request
+    +-----+     +------+     +---------+
+    | User|     | Gate |     | Process |
+    +--+--+     +--+---+     +----+----+
+       |           |              |
+       | approve   |              |
+       |---------->|              |
+       |           | grant        |
+       |           |              |
+       |           | request      |
+       |           |<-------------|
+       |           | allow        |
+       |           |------------->|
+       |           |              |
+
+  decision gate-request
+    if hard-deny rule matches -> return Denied
+    if an active session or persistent grant matches -> return Allowed
+    else -> emit review event and return Denied
+
+  example approved-domain
+    Session S has a blocked request to "registry.example" on HTTPS port 443. The user approves session scope.
+    => The gate denies the original request, installs a grant for the selected target and scope, and allows the next matching request in session S without restarting the process.
+
+  example hard-deny
+    Session S has a blocked request to a target matched by an explicit hard-deny rule.
+    => Approval is rejected and the request remains denied.
+
+enum GrantScope
+  CurrentSession
+  Project
+  User
+
+type NetworkGrant = {
+  target: Text,
+  protocol: ?Text,
+  port: ?domain.policy.Port,
+  scope: GrantScope,
+  session: ?domain.events.SessionId
+}
+
+type GateRequest = {
+  target: Text,
+  protocol: Text,
+  port: domain.policy.Port,
+  session: domain.events.SessionId
+}
+
+enum GateDecisionKind
+  Allowed
+  Denied
+
+type GateDecision = {
+  kind: GateDecisionKind,
+  reason: Text,
+  event: ?domain.events.BlockedRequest
+}
+
+enum ApprovalResult
+  Applied
+  SessionEnded
+  ApprovalRejected
+  PersistenceFailure

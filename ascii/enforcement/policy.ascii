@@ -1,0 +1,97 @@
+module enforcement.policy
+use domain.events
+use domain.policy
+use sandbox.runtime
+use network.gate
+
+feature ReviewBlockedRequest
+  architecture
+    +----------+       +-----------+       +----------+
+    | Developer|------>| Ranch gate|------>| Controls |
+    +----------+       +-----------+       +----------+
+
+  relationships none:
+    This feature describes decisions on events, not persistent domain entities.
+
+  input: { request: domain.events.BlockedRequest, action: domain.events.ReviewAction }
+  output: ReviewOutcome
+
+  operation Review(request: domain.events.BlockedRequest, action: domain.events.ReviewAction) -> ReviewOutcome
+    MUST reject an action for a request that is not pending.
+    MUST return ActionUnsupported when an action cannot affect the request's enforcement source.
+    MUST approve a blocked request by adding a scoped allow decision to a Ranch-owned live gate before returning approval.
+    MUST ensure the next matching request in the same session passes through the gate without restarting the sandboxed process.
+    MUST scope the live grant to the request target and current session unless the user explicitly selects persistent approval.
+    MUST NOT claim a live grant changes Ranch's immutable OS sandbox profile.
+    MUST reject live approval when the denial source cannot be routed through Ranch's live gate.
+    MUST stage a filesystem allow for a future run when the active filesystem enforcement backend cannot safely update its policy.
+    MUST NOT claim an immutable active filesystem sandbox profile changed after staging a rule.
+    MUST leave a dismissed request blocked for the current decision.
+    MUST preserve the event's enforcement source and target in the review outcome.
+    MUST report EnforcementUnavailable if the selected enforcement source cannot confirm the requested change.
+    MUST route live-reviewable network traffic through a Ranch-owned proxy/gate whose decision rules can change while the process runs.
+    MUST report EnforcementUnavailable if the gate cannot install a live grant.
+
+  question persistent-approval
+    Should approvals persist only for the current session, the current project, or the user's global Ranch policy by default?
+    This blocks grant lifetime, persistence, and the required confirmation for broader access.
+
+  sequence approve-and-retry
+    +-----+     +-------+     +------+     +---------+
+    | User|     | Ranch |     | Gate |     | Process |
+    +--+--+     +---+---+     +--+---+     +----+----+
+       |            |            |              |
+       | approve    |            |              |
+       |----------->|            |              |
+       |            | grant      |              |
+       |            |----------->|              |
+       |            | ready      |              |
+       |            |<-----------|              |
+       |            |            |              |
+       |            | request    |              |
+       |            |<-----------|              |
+       |            | forward    |              |
+       |            |----------->|              |
+       |            |            | allow        |
+       |            |            |------------->|
+       |            |            |              |
+
+  sequence stage-filesystem-rule
+    +-----------+          +--------------------+          +------------------+
+    | Developer |          | Review controller |          | Policy manager   |
+    +-----+-----+          +---------+----------+          +--------+---------+
+          |                          |                              |
+          | StageRule(event)         |                              |
+          |------------------------->|                              |
+          |                          | stage(target, next run)      |
+          |                          |----------------------------->|
+          |                          | staged                       |
+          |                          |<-----------------------------|
+          | StagedForNextRun         |                              |
+          |<-------------------------|                              |
+          |                          |                              |
+
+  decision review-action
+    if request.state is not Pending -> reject RequestNotFound
+    if action is AllowLive and request.kind is Network and source is GateProxy -> install session-scoped gate grant
+    if action is AllowLive and request.kind is Filesystem and live backend update exists -> install live filesystem grant
+    if action is AllowLive and request.kind is Filesystem -> stage for next run
+    if action is StageRule -> stage for next run
+    if action is Dismiss -> keep blocked
+    else -> reject ActionUnsupported
+
+  example filesystem-is-not-live
+    input request = BlockedRequest(kind: Filesystem, target: "/workspace/.cache", source: SeatbeltMonitor, state: Pending)
+    action = AllowLive
+    => StagedForNextRun; the current process remains constrained by its existing profile
+
+  example no-live-gate
+    input request = BlockedRequest(kind: Network, target: "example.test", source: FilteringProxy, state: Pending)
+    action = AllowLive
+    => ActionUnsupported unless Ranch routes that request through its live gate
+
+type ReviewOutcome = {
+  request: domain.events.BlockedRequest,
+  state: domain.events.ReviewState,
+  effect: Text
+}

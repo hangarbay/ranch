@@ -1,0 +1,167 @@
+module supervision.cockpit
+use domain.events
+use domain.policy
+use configuration.config
+use enforcement.policy
+use sandbox.capabilities
+use sandbox.runtime
+use monitoring.violations
+use network.gate
+
+type RanchCommand = {
+  agent: Text,
+  arguments: [Text],
+  working_directory: Text
+}
+
+enum SessionFailure
+  SandboxUnavailable
+  AgentStartFailed
+  TerminalUnavailable
+
+type StartFailure = {
+  kind: SessionFailure,
+  detail: Text
+}
+
+type RanchSessionResult = {
+  session: ?domain.events.SessionId,
+  exit_code: ?Integer,
+  requests: [domain.events.BlockedRequest],
+  failure: ?StartFailure
+}
+
+enum TerminalEvent
+  Input
+  Resize
+  AgentOutput
+  CursorQuery
+
+type TerminalResult = {
+  rendered: Bytes,
+  response: ?Bytes
+}
+
+feature SuperviseAgent
+  architecture
+    +--------------------+       +----------------------+
+    | Developer (actor)  |------>| Ranch cockpit        |
+    +--------------------+       +----+-----------+-----+
+                                       |           |
+                         +-------------+           +---------------+
+                         v                                         v
+                 +---------------+                         +---------------+
+                 | Agent PTY/CVT |                         | Event monitor |
+                 +-------+-------+                         +-------+-------+
+                         |                                         |
+                         v                                         v
+                 +---------------+                         +---------------+
+                 | Coding agent  |                         | Enforcement   |
+                 +---------------+                         | sources       |
+                                                           +---------------+
+
+  relationships
+    +-------------------+ composition 1 RanchSession
+    | Ranch cockpit     |--------------------------->| RanchSession |
+    +-------------------+                            +--------------+
+
+  input: RanchCommand
+  output: RanchSessionResult
+
+  state active_session: ?domain.events.SessionId
+
+  MUST implement Ranch-owned sandbox lifecycle and enforcement.
+  MUST NOT include an external sandbox runtime dependency.
+  MUST use Ranch-owned configuration as the source of sandbox and review policy.
+  MUST present a one-row status display and an on-demand review view for observed events.
+  MUST NOT promise nested interactive agent TUI support until PTY multiplexing behavior is specified and verified.
+  MUST start the requested agent only after sandbox initialization succeeds.
+  MUST return SandboxUnavailable and MUST NOT start the agent outside the sandbox when initialization fails.
+  MUST preserve the agent's terminal input and output through the PTY and virtual terminal boundary.
+  MUST pass terminal resize and cursor query events between the outer terminal and embedded agent correctly.
+  MUST retain the agent view as the primary screen and reserve one row for collapsed supervision.
+  MUST deduplicate displayed blocked requests by target and show the aggregate count for each target.
+  MUST retain each event's kind, target, and enforcement source for detailed review.
+  MUST display an alert when a new blocked request arrives while the review panel is collapsed.
+  MUST NOT make the collapsed supervision row grow beyond one terminal row.
+  MUST allow the developer to open and close the review panel without terminating the agent.
+  MUST apply an approved network grant to the Ranch gate before acknowledging approval so the next matching request passes without a process restart.
+  MUST surface unreviewed requests in the session result when the agent exits.
+  MUST collect only event sources available through configured and verified Ranch monitor integrations.
+  MUST label unavailable macOS and Linux platform-monitor feeds as unsupported rather than implying coverage.
+  SHOULD keep review key handling separate from keys sent to the embedded agent.
+
+  question ranch-enforcement-scope
+    Which documented reference behaviors are required in Ranch's first release, and which should be deferred?
+    MUST resolve this question before defining the initial feature set and acceptance criteria.
+
+  question ranch-configuration
+    Which configuration format, precedence rules, defaults, migration behavior, and policy schema should Ranch own?
+    MUST resolve this question before defining the user-facing configuration contract or persistence model.
+
+  question gate-scope-default
+    Should network approvals default to the active session, or require explicit selection among session, project, and user scopes?
+    MUST resolve this question before defining approval prompts and persistence.
+
+  operation Start(command: RanchCommand) -> RanchSessionResult
+    MUST return AgentStartFailed if the agent process cannot be started after sandbox initialization.
+    MUST return TerminalUnavailable if the PTY or virtual terminal cannot be initialized.
+    MUST return the agent exit code when the supervised session ends normally.
+
+  operation Render(event: TerminalEvent) -> TerminalResult
+    MUST preserve terminal resize and cursor-query behavior for the embedded agent.
+    MUST return the response bytes required for a cursor query when the virtual terminal identifies one.
+    MUST NOT consume ordinary agent input as Ranch review input unless the review key mode is active.
+
+  sequence start-and-review
+    +--------+       +-------+       +---------+
+    | Human  |       | Ranch |       | Agent   |
+    +---+----+       +---+---+       +----+----+
+        |                |                |
+        | Start(command) |                |
+        |--------------->|                |
+        |                | init sandbox   |
+        |                |--------------->|
+        |                | ready          |
+        |                |<---------------|
+        |                | launch         |
+        |                |--------------->|
+        | terminal       |                |
+        |<---------------|                |
+        |                | blocked event  |
+        |                |<---------------|
+        | alert          |                |
+        |<---------------|                |
+        | open review    |                |
+        |--------------->|                |
+        | choices        |                |
+        |<---------------|                |
+        |                |                |
+
+  sequence sandbox-start-failure
+    +--------+       +-------+       +---------+
+    | Human  |       | Ranch |       | Agent   |
+    +---+----+       +---+---+       +----+----+
+        |                |                |
+        | Start(command) |                |
+        |--------------->|                |
+        |                | init sandbox   |
+        |                |------X         |
+        | failure        |                |
+        |<---------------|                |
+        |                |                |
+        |                |                |
+
+  decision start-session
+    if sandbox initialization fails -> return SandboxUnavailable without agent launch
+    if terminal initialization fails -> return TerminalUnavailable without agent launch
+    if agent launch fails -> return AgentStartFailed
+    else -> supervise until agent exits, then return session result
+
+  example duplicate-target-events
+    Two blocked network events target "figma.example" with the same session identifier.
+    => The collapsed display shows one target with count 2; the event records remain individually reviewable.
+
+  example agent-exits-with-unreviewed-event
+    A session ends while one event remains Pending.
+    => RanchSessionResult includes that event marked Unreviewed.

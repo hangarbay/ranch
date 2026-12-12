@@ -1,0 +1,51 @@
+module domain.events
+
+type RequestTarget = Text
+type EventId = Text
+type SessionId = Text
+
+enum EnforcementSource
+  FilteringProxy
+  GateProxy
+  SeatbeltMonitor
+  LinuxMonitor
+  CommandPolicy
+  FilesystemPolicy
+  SSHPolicy
+  PlatformPolicy
+
+enum RequestKind
+  Network
+  Filesystem
+  Other
+
+enum ReviewState
+  Pending
+  Allowed
+  Denied
+  AllowedLive
+  StagedForNextRun
+  Dismissed
+  Unreviewed
+
+type BlockedRequest = {
+  id: EventId,
+  session: SessionId,
+  kind: RequestKind,
+  target: RequestTarget,
+  source: EnforcementSource,
+  count: Integer,
+  state: ReviewState
+}
+
+enum ReviewAction
+  AllowLive
+  StageRule
+  Dismiss
+
+enum ReviewError
+  RequestNotFound
+  RequestAlreadyResolved
+  ActionUnsupported
+  EnforcementUnavailable
+  InvalidRequest

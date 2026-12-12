@@ -1,0 +1,82 @@
+module network.policy
+use domain.policy
+use domain.events
+use network.gate
+
+feature FilterNetworkAccess
+  architecture
+    +-----------------+       +------------------+
+    | Sandboxed app   |------>| Ranch HTTP/SOCKS |
+    +-----------------+       | proxies          |
+                              +--------+---------+
+                                       |
+                                       v
+                              +------------------+
+                              | Network policy   |
+                              +------------------+
+
+  relationships none:
+    Network requests and decisions are represented as event values, not owned entities.
+
+  input: NetworkRequest
+  output: NetworkDecision
+
+  operation Decide(request: NetworkRequest, policy: domain.policy.NetworkPolicy) -> NetworkDecision
+    MUST deny outbound network destinations by default unless allowed by policy.
+    MUST evaluate explicit denied domains before allowed domains.
+    MUST support exact domain rules and explicitly defined wildcard matching semantics.
+    MUST distinguish allowed local binding from allowed outbound connections to local services.
+    MUST apply configured Linux local-outbound port restrictions where applicable.
+    MUST treat allowed_domains containing "*" as relaxed network mode and report its direct-network bypass limitation.
+    MUST forward grey-zone HTTP traffic only when policy selects Proxy and configures an HTTP upstream proxy.
+    MUST route live-approvable requests through the Ranch-owned gate so a subsequent matching request can pass after user approval without process restart.
+    MUST deny direct network connections outside Ranch proxy enforcement unless relaxed network mode is explicitly configured.
+    MUST keep explicitly denied domains blocked when grey-zone proxying is enabled.
+    MUST NOT claim Ranch can allow a denied request live unless its own gate path owns the retry decision.
+    MUST identify upstream-proxy unsupported protocols as blocked or unsupported.
+
+  sequence denied-network-request
+    +----------+       +----------------+       +---------------+
+    | Sandboxed|       | Ranch proxy   |       | Ranch monitor |
+    +----+-----+       +-------+--------+       +-------+-------+
+         |                     |                        |
+         | request(host)       |                        |
+         |-------------------->|                        |
+         |                     | evaluate policy        |
+         |                     |                        |
+         | blocked response    |                        |
+         |<--------------------|                        |
+         |                     | denial event           |
+         |                     |----------------------->|
+         |                     |                        |
+
+  example denied-host
+    Request to "evil.example" matches denied_domains and allowed_domains.
+    => Denied, because explicit deny takes precedence.
+
+  example live-approval
+    A request to "registry.example" is blocked, approved, then requested again by the same running process.
+    => The first request remains denied; the subsequent request passes through the updated Ranch gate.
+
+  example relaxed-mode-warning
+    allowed_domains contains "*" and the command opens a direct socket that ignores proxy variables.
+    => Ranch may permit direct network access; its review interface must display the documented relaxed-mode risk.
+
+type NetworkRequest = {
+  host: Text,
+  port: domain.policy.Port,
+  protocol: Text,
+  source: domain.events.EnforcementSource
+}
+
+enum NetworkDecisionKind
+  Allow
+  Deny
+  Proxy
+  Unsupported
+
+type NetworkDecision = {
+  kind: NetworkDecisionKind,
+  reason: Text,
+  event: ?domain.events.BlockedRequest
+}

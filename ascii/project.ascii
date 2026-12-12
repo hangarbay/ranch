@@ -1,0 +1,42 @@
+module project
+use domain.events
+use domain.policy
+use configuration.config
+use enforcement.policy
+use supervision.cockpit
+use sandbox.capabilities
+use sandbox.runtime
+use network.gate
+
+feature Ranch
+  architecture
+    +--------------------+       +---------------------+
+    | Developer (actor)  |------>| Ranch CLI           |
+    +--------------------+       +---------+-----------+
+                                            |
+                          +------------------+
+                          | Ranch components |
+                          +--------+---------+
+                                   |
+                                   v
+                            +--------------+
+                            | OS backends  |
+                            +--------------+
+
+  relationships none:
+    Ranch owns configuration, policy evaluation, network gate, and OS enforcement components.
+
+  input: RanchCommand
+  output: RanchSessionResult
+
+  MUST provide Ranch-owned configuration, policy evaluation, runtime orchestration, network filtering, filesystem restrictions, command and SSH controls, platform enforcement, and violation review.
+  MUST keep configuration semantics and persistence independent of external sandbox projects.
+  MUST route reviewable network traffic through the mutable Ranch gate so an approved target passes on subsequent requests within the active run without restarting the process.
+  MUST implement each capability in Ranch and specify its inputs, outputs, errors, platform behavior, and observable security limits.
+  MUST fail closed when a requested enforcement capability is unavailable.
+  MUST NOT depend on an external sandbox library, command, helper, config format, or runtime service.
+  MUST NOT claim that tests alone establish security or conformance.
+
+  example unsupported-platform
+    Ranch is asked to run on a host without an implemented Ranch OS-enforcement backend.
+    => Ranch returns SandboxUnsupported and does not run the requested command.

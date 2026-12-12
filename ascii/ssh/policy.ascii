@@ -1,0 +1,46 @@
+module ssh.policy
+use domain.policy
+
+feature RestrictSSH
+  architecture
+    +-----------------+       +----------------+
+    | Sandboxed app   |------>| Ranch command  |
+    +-----------------+       | policy         |
+                              +-------+--------+
+                                      |
+                                      v
+                              +----------------+
+                              | SSH policy     |
+                              +----------------+
+
+  relationships none:
+    SSH host and command restrictions are rules applied to command requests.
+
+  input: SSHRequest
+  output: SSHDecision
+
+  operation Check(request: SSHRequest, policy: domain.policy.SSHPolicy) -> SSHDecision
+    MUST apply allowed-host and denied-host rules through Ranch's SSH enforcement.
+    MUST apply allowed-command and denied-command rules according to the configured allowlist or denylist mode.
+    MUST apply inherited global command denials when inherit_command_denies is enabled.
+    MUST report policy options that Ranch's selected platform backend does not enforce.
+    MUST NOT claim network-domain filtering inspects SSH payloads or replaces SSH host and command checks.
+
+  example denied-host
+    An SSH request targets a host matched by denied_hosts.
+    => Denied before the command is launched.
+
+type SSHRequest = {
+  host: domain.policy.HostPattern,
+  command: [Text]
+}
+
+enum SSHDecisionKind
+  Allow
+  Deny
+  Unsupported
+
+type SSHDecision = {
+  kind: SSHDecisionKind,
+  reason: Text
+}

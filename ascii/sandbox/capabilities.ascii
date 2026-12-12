@@ -1,0 +1,80 @@
+module sandbox.capabilities
+use domain.policy
+use network.policy
+use filesystem.policy
+use commands.policy
+use ssh.policy
+use network.gate
+use platform.capabilities
+
+feature ConfigureRanchEnforcement
+  architecture
+    +--------+       +---------+       +-----------+
+    | Ranch  |------>| Policy  |------>| Runtime   |
+    +--------+       +---------+       +-----------+
+
+  relationships none:
+    This feature connects Ranch-owned configuration to Ranch-owned enforcement components.
+
+  input: domain.policy.RanchConfig
+  output: EnforcementPlan
+
+  operation BuildPlan(config: domain.policy.RanchConfig) -> PlanResult
+    MUST translate Ranch-owned policy into Ranch-owned network, filesystem, command, SSH, and platform enforcement plans.
+    MUST NOT load external sandbox configuration or call an external sandbox library.
+    MUST preserve deny precedence, path permission distinctions, network restrictions, command rules, SSH rules, device settings, and runtime settings across Ranch enforcement layers.
+    MUST configure the live network gate as the authoritative mutable decision point for session approvals.
+    MUST reject any enabled setting for which Ranch has no enforcing implementation.
+    MUST set network access to deny-by-default when the allowed-domain list is empty.
+    MUST reject unsupported operating systems and unavailable enforcement prerequisites.
+    MUST complete all required enforcement setup before starting the command.
+    MUST release every started service and platform resource after success, failure, or cancellation.
+    MUST NOT silently downgrade an unavailable enforcement feature.
+
+  question linux-helper
+    Which Linux enforcement capabilities require a Ranch-owned helper process, and what executable identity and lifecycle should it use?
+    This blocks Linux enforcement deployment and helper lifecycle.
+
+  question policy-fidelity
+    Which behaviors described by the reference sandbox are intended as Ranch requirements, and which should Ranch omit or change?
+    This blocks scope and compatibility claims.
+
+  sequence prepare-enforcement
+    +--------+     +--------+     +----------+
+    | Ranch  |---->| Planner|---->| Runtime  |
+    +---+----+     +---+----+     +----+-----+
+        |              |               |
+        | BuildPlan    |               |
+        |------------->|               |
+        |              | configure     |
+        |              |-------------->|
+        |              | ready         |
+        |              |<--------------|
+        | plan         |               |
+        |<-------------|               |
+        |              |               |
+
+  decision enforcement-plan
+    if platform is unsupported -> reject UnsupportedPlatform
+    if any requested setting lacks Ranch enforcement -> reject UnsupportedSetting
+    if setup fails -> release started resources and reject EnforcementUnavailable
+    else -> return a ready enforcement plan
+
+  example no-silent-downgrade
+    Config requests a network restriction whose Ranch enforcement backend is unavailable.
+    => PlanResult is EnforcementUnavailable and the command is not started.
+
+enum MappingError
+  UnsupportedPlatform
+  UnsupportedSetting
+  EnforcementUnavailable
+
+type EnforcementPlan = {
+  effective_policy: domain.policy.RanchConfig,
+  components: [Text]
+}
+
+type PlanResult = {
+  plan: ?EnforcementPlan,
+  errors: [MappingError]
+}

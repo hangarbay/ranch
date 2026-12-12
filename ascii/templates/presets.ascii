@@ -1,0 +1,49 @@
+module templates.presets
+use domain.policy
+
+feature ResolvePreset
+  architecture
+    +----------------+       +----------------+
+    | Ranch config   |------>| Preset resolver|
+    +----------------+       +-------+--------+
+                                     |
+                                     v
+                              +----------------+
+                              | Policy         |
+                              | composition    |
+                              +----------------+
+
+  relationships none:
+    A preset is a reusable source of policy values, not a runtime entity.
+
+  input: PresetRequest
+  output: domain.policy.RanchConfig
+
+  MUST resolve a named preset only from Ranch's own preset catalog.
+  MUST merge explicit Ranch settings according to the documented Ranch merge rules.
+  MUST reject unknown preset names.
+  MUST NOT import external sandbox templates or configuration.
+  MUST NOT broaden policy when merging a more restrictive user or project rule.
+  MUST identify each preset's effective network, filesystem, command, SSH, and device policy.
+
+  question presets-v1
+    Which presets should ship initially, and what exact rules should each include?
+    This blocks preset inventory and safe baseline decisions.
+
+  example unknown-preset
+    Config requests preset "unknown".
+    => Resolver returns UnknownPreset and does not launch a command.
+
+type PresetRequest = {
+  name: Text,
+  overrides: domain.policy.RanchConfig
+}
+
+enum PresetError
+  UnknownPreset
+  InvalidMerge
+
+type PresetResult = {
+  config: ?domain.policy.RanchConfig,
+  error: ?PresetError
+}

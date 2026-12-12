@@ -1,0 +1,97 @@
+module configuration.config
+use domain.policy
+
+feature LoadRanchConfig
+  architecture
+    +--------+       +--------+
+    | Client |------>| Loader |
+    +--------+       +---+----+
+                         |
+                 +-------+-------+
+                 v               v
+             +------+       +------+
+             | File |       | Base |
+             +------+       +------+
+
+  relationships none:
+    Configuration sources are inputs that produce one validated policy value.
+
+  input: ConfigRequest
+  output: ConfigLoadResult
+
+  MUST resolve configuration in the order explicit path, nearest Ranch project config, then user config.
+  MUST report ConfigNotFound when no configured or default policy source exists.
+  MUST parse only Ranch's own configuration format.
+  MUST reject unknown keys, invalid types, and invalid policy combinations with InvalidPolicy.
+  MUST apply documented Ranch defaults before constructing Ranch-owned enforcement plans.
+  MUST NOT mutate source configuration files while loading.
+  MUST detect recursive includes and return ConfigCycle.
+  MUST return ConfigDepthExceeded when the configured include chain exceeds 10 files.
+  MUST preserve rule order where a policy field is order-sensitive.
+  MUST reject a valid Ranch setting when no Ranch enforcement component supports it.
+
+  question config-format
+    Should Ranch-owned configuration use JSON, JSONC, YAML, or TOML?
+    This blocks the file syntax, parser dependency, and editor schema format.
+
+  question source-precedence
+    Should project configuration replace or merge with user configuration, and how should command-line overrides merge?
+    This blocks deterministic resolution and the settings display contract.
+
+  question built-in-presets
+    Should Ranch ship named presets for common coding-agent workflows or require explicit per-user policy?
+    This blocks preset names, defaults, and expected least-privilege posture.
+
+  question unsupported-policy
+    How should Ranch report a valid policy setting that has not yet been implemented by Ranch's enforcement components?
+    This blocks compatibility strategy and fail-closed error wording.
+
+  sequence load-config
+    +------+     +--------+     +------+
+    | User |     | Loader |     | File |
+    +--+---+     +---+----+     +--+---+
+       |             |             |
+       | Load        |             |
+       |------------>|             |
+       |             | read        |
+       |             |------------>|
+       |             | data        |
+       |             |<------------|
+       | Config      |             |
+       |<------------|             |
+       |             |             |
+
+  sequence invalid-config
+    +------+     +--------+     +------+
+    | User |     | Loader |     | File |
+    +--+---+     +---+----+     +--+---+
+       |             |             |
+       | Load        |             |
+       |------------>|             |
+       |             | read        |
+       |             |------------>|
+       |             | invalid     |
+       |             |<------------|
+       | error       |             |
+       |<------------|             |
+       |             |             |
+
+  example empty-policy
+    Ranch config contains an empty network allowed-domain list and filesystem allow-write list.
+    => Outbound network and filesystem writes are denied by default by the mapped sandbox policy.
+
+  example unsupported-setting
+    Ranch config enables a policy for which Ranch has no enforcement implementation.
+    => Config validation rejects the setting and no sandboxed command is started.
+
+type ConfigRequest = {
+  explicit_path: ?Text,
+  working_directory: Text,
+  user_config_path: ?Text
+}
+
+type ConfigLoadResult = {
+  config: ?domain.policy.RanchConfig,
+  source: ?Text,
+  error: ?domain.policy.ConfigError
+}

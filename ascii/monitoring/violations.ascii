@@ -1,0 +1,64 @@
+module monitoring.violations
+use domain.events
+use domain.policy
+use filesystem.policy
+use commands.policy
+use ssh.policy
+use platform.capabilities
+use network.gate
+
+feature MonitorViolations
+  architecture
+    +----------------+       +-------------------+
+    | Ranch proxies  |------>| Event collector   |
+    +----------------+       +---------+---------+
+                                       |
+                                       v
+                              +-------------------+
+                              | Ranch session log |
+                              +---------+---------+
+                                        |
+                                        v
+                              +-------------------+
+                              | Review interface  |
+                              +-------------------+
+
+  relationships none:
+    Violation events are observed records associated with a session.
+
+  input: MonitorRequest
+  output: [domain.events.BlockedRequest]
+
+  operation Collect(request: MonitorRequest) -> MonitorResult
+    MUST collect denial events from every Ranch enforcement layer that reports blocked decisions, including the Ranch network gate.
+    MUST deliver network denial events to the live review controller while the originating process remains active.
+    MUST publish review approval to the Ranch network gate before acknowledging that a matching future request will pass.
+    MUST provide a reviewable event for network, filesystem, command, SSH, and platform-control denials when that control emits an observable denial.
+    MUST NOT claim events for enforcement sources that do not produce an observable denial signal.
+    MUST preserve each available event's kind, target, source, and session identity.
+    MUST deduplicate status-row display by target while retaining individual event records.
+    MUST mark pending events Unreviewed when the session ends.
+    MUST retain monitor events only according to an explicit Ranch retention policy.
+
+  question platform-denial-coverage
+    Which filesystem and platform-enforcement denial signals can Ranch reliably collect on each supported operating system without privileged system extensions?
+    This blocks complete denial visibility claims and platform-specific monitor design.
+
+  question event-retention
+    Should violation records be memory-only, persisted per project, or persisted globally, and for how long?
+    This blocks data handling, privacy defaults, and storage requirements.
+
+  example next-network-request-after-approval
+    A blocked request to "registry.example" is approved through Ranch's live gate, then the process requests the same target again.
+    => Ranch retains the initial denial, applies a gate grant, and allows the next matching request without restarting the process.
+
+type MonitorRequest = {
+  session: domain.events.SessionId,
+  enabled: Boolean,
+  config: domain.policy.RanchConfig
+}
+
+type MonitorResult = {
+  events: [domain.events.BlockedRequest],
+  limitations: [Text]
+}

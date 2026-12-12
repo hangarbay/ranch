@@ -1,0 +1,66 @@
+module filesystem.policy
+use domain.policy
+use domain.events
+
+feature RestrictFilesystemAccess
+  architecture
+    +-----------------+       +----------------+
+    | Sandboxed app   |------>| OS sandbox     |
+    +-----------------+       | filesystem     |
+                              | policy         |
+                              +-------+--------+
+                                      |
+                                      v
+                              +----------------+
+                              | Ranch policy   |
+                              +----------------+
+
+  relationships none:
+    Paths are policy values evaluated and enforced by the OS sandbox.
+
+  input: FilesystemRequest
+  output: FilesystemDecision
+
+  operation Decide(request: FilesystemRequest, policy: domain.policy.FilesystemPolicy) -> FilesystemDecision
+    MUST preserve distinct filesystem permission tiers for execute, read, and write in Ranch's policy model and enforcement backends.
+    MUST deny writes by default except for explicitly writable paths.
+    MUST give deny-write rules precedence over allow-write rules.
+    MUST apply deny-read rules even when broader read access is allowed.
+    MUST apply default-deny-read and strict-deny-read settings according to Ranch's documented semantics.
+    MUST retain mandatory dangerous-path protections independently of user policy.
+    MUST NOT imply preflight path checks replace kernel enforcement.
+    MUST NOT claim that changes staged during a run modify the active OS sandbox profile.
+    MUST identify path matching and symlink limitations of each Ranch filesystem enforcement backend.
+
+  sequence blocked-write
+    +----------+       +------------+       +---------+
+    | Process  |------>| OS policy  |------>| Ranch   |
+    +----+-----+       +-----+------+       +----+----+
+         |                   |                   |
+         | write(path)       |                   |
+         |------------------>|                   |
+         | denied            |                   |
+         |<------------------|                   |
+         |                   | event             |
+         |                   |------------------>|
+
+  example protected-write
+    A writable parent path includes a nested path protected by a deny-write rule.
+    => The protected path remains read-only.
+
+type FilesystemRequest = {
+  path: domain.policy.PathPattern,
+  operation: Text,
+  source: domain.events.EnforcementSource
+}
+
+enum FilesystemDecisionKind
+  Allow
+  Deny
+  Unsupported
+
+type FilesystemDecision = {
+  kind: FilesystemDecisionKind,
+  reason: Text,
+  event: ?domain.events.BlockedRequest
+}
