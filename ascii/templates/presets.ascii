@@ -26,9 +26,9 @@ feature ResolvePreset
   MUST NOT broaden policy when merging a more restrictive user or project rule.
   MUST identify each preset's effective network, filesystem, command, SSH, and device policy.
 
-  question presets-v1
-    Which presets should ship initially, and what exact rules should each include?
-    This blocks preset inventory and safe baseline decisions.
+  MUST ship no named presets in the raw CLI milestone.
+  MUST use one restrictive built-in default policy and require explicit configuration to broaden access.
+  MUST NOT ship named presets in the raw CLI milestone.
 
   example unknown-preset
     Config requests preset "unknown".

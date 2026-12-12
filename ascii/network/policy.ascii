@@ -24,7 +24,7 @@ feature FilterNetworkAccess
   operation Decide(request: NetworkRequest, policy: domain.policy.NetworkPolicy) -> NetworkDecision
     MUST deny outbound network destinations by default unless allowed by policy.
     MUST evaluate explicit denied domains before allowed domains.
-    MUST support exact domain rules and explicitly defined wildcard matching semantics.
+    MUST support exact domain matches and a leading `*.` wildcard that matches subdomains but not the root domain.
     MUST distinguish allowed local binding from allowed outbound connections to local services.
     MUST apply configured Linux local-outbound port restrictions where applicable.
     MUST treat allowed_domains containing "*" as relaxed network mode and report its direct-network bypass limitation.

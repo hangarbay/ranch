@@ -26,18 +26,17 @@ feature ConfigureRanchEnforcement
     MUST configure the live network gate as the authoritative mutable decision point for session approvals.
     MUST reject any enabled setting for which Ranch has no enforcing implementation.
     MUST set network access to deny-by-default when the allowed-domain list is empty.
+    MUST resolve Ranch configuration from an explicit file, nearest project file, then user file, using the first existing source without merging.
     MUST reject unsupported operating systems and unavailable enforcement prerequisites.
     MUST complete all required enforcement setup before starting the command.
     MUST release every started service and platform resource after success, failure, or cancellation.
     MUST NOT silently downgrade an unavailable enforcement feature.
 
-  question linux-helper
-    Which Linux enforcement capabilities require a Ranch-owned helper process, and what executable identity and lifecycle should it use?
-    This blocks Linux enforcement deployment and helper lifecycle.
+    MUST implement Linux helper functions as internal modes of the Ranch executable.
+    MUST dispatch internal helper modes before parsing ordinary CLI arguments.
 
-  question policy-fidelity
-    Which behaviors described by the reference sandbox are intended as Ranch requirements, and which should Ranch omit or change?
-    This blocks scope and compatibility claims.
+    MUST prioritize raw command execution, strict Ranch configuration, default-deny network filtering, explicit filesystem write controls, command deny rules, SSH controls, platform enforcement, and session event reporting.
+    MUST defer secondary reference features such as imported external settings and rich TUI supervision until separately specified.
 
   sequence prepare-enforcement
     +--------+     +--------+     +----------+

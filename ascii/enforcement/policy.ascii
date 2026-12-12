@@ -32,9 +32,9 @@ feature ReviewBlockedRequest
     MUST route live-reviewable network traffic through a Ranch-owned proxy/gate whose decision rules can change while the process runs.
     MUST report EnforcementUnavailable if the gate cannot install a live grant.
 
-  question persistent-approval
-    Should approvals persist only for the current session, the current project, or the user's global Ranch policy by default?
-    This blocks grant lifetime, persistence, and the required confirmation for broader access.
+  MUST default approvals to the current session and discard the grant when the session ends.
+  MUST require explicit confirmation before persisting a grant to project or user policy.
+  MUST reject project or user scope selection in the raw CLI milestone, which offers session-only grants.
 
   sequence approve-and-retry
     +-----+     +-------+     +------+     +---------+

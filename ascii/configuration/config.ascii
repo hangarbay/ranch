@@ -21,7 +21,7 @@ feature LoadRanchConfig
 
   MUST resolve configuration in the order explicit path, nearest Ranch project config, then user config.
   MUST report ConfigNotFound when no configured or default policy source exists.
-  MUST parse only Ranch's own configuration format.
+  MUST parse strict JSON only; comments and trailing commas are invalid in the raw CLI milestone.
   MUST reject unknown keys, invalid types, and invalid policy combinations with InvalidPolicy.
   MUST apply documented Ranch defaults before constructing Ranch-owned enforcement plans.
   MUST NOT mutate source configuration files while loading.
@@ -29,22 +29,18 @@ feature LoadRanchConfig
   MUST return ConfigDepthExceeded when the configured include chain exceeds 10 files.
   MUST preserve rule order where a policy field is order-sensitive.
   MUST reject a valid Ranch setting when no Ranch enforcement component supports it.
+  MUST use the selected file as a complete configuration and MUST NOT merge user and project files.
+  MUST expose the selected source path in ConfigLoadResult.
 
-  question config-format
-    Should Ranch-owned configuration use JSON, JSONC, YAML, or TOML?
-    This blocks the file syntax, parser dependency, and editor schema format.
+  MUST use strict JSON, with unknown fields rejected and no comments or trailing commas.
 
-  question source-precedence
-    Should project configuration replace or merge with user configuration, and how should command-line overrides merge?
-    This blocks deterministic resolution and the settings display contract.
+  MUST choose exactly one config source in this precedence: explicit path, nearest project file, then user file.
+  MUST NOT merge project and user files in the initial configuration version.
+  MUST apply typed command-line overrides after loading the selected file.
 
-  question built-in-presets
-    Should Ranch ship named presets for common coding-agent workflows or require explicit per-user policy?
-    This blocks preset names, defaults, and expected least-privilege posture.
+  MUST use the built-in restrictive default policy when no config file is found.
 
-  question unsupported-policy
-    How should Ranch report a valid policy setting that has not yet been implemented by Ranch's enforcement components?
-    This blocks compatibility strategy and fail-closed error wording.
+  MUST fail closed and report the setting name when a requested policy lacks an implemented Ranch enforcement backend.
 
   sequence load-config
     +------+     +--------+     +------+

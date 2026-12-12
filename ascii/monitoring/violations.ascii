@@ -40,13 +40,11 @@ feature MonitorViolations
     MUST mark pending events Unreviewed when the session ends.
     MUST retain monitor events only according to an explicit Ranch retention policy.
 
-  question platform-denial-coverage
-    Which filesystem and platform-enforcement denial signals can Ranch reliably collect on each supported operating system without privileged system extensions?
-    This blocks complete denial visibility claims and platform-specific monitor design.
+  MUST capture all denials emitted directly by Ranch command checks and the Ranch network gate in the raw CLI milestone.
+  MUST report filesystem and OS-level denial-monitor coverage as unavailable until a supported per-platform event source is implemented and tested.
 
-  question event-retention
-    Should violation records be memory-only, persisted per project, or persisted globally, and for how long?
-    This blocks data handling, privacy defaults, and storage requirements.
+  MUST keep denial events in memory for the active session only in the raw CLI milestone.
+  MUST discard session events when the process exits unless a later explicitly configured persistence feature is added.
 
   example next-network-request-after-approval
     A blocked request to "registry.example" is approved through Ranch's live gate, then the process requests the same target again.

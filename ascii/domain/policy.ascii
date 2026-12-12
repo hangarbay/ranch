@@ -50,14 +50,13 @@ type FilesystemPolicy = {
   default_deny_read: Boolean,
   strict_deny_read: Boolean,
   allow_git_config: Boolean
-}
 
 type CommandPolicy = {
   allow: [CommandPattern],
   deny: [CommandPattern],
   use_defaults: Boolean,
   runtime_exec_policy: RuntimeExecPolicy,
-  shared_binary_runtime_deny_acknowledgements: [Text]
+  use_default_denies: Boolean
 }
 
 type SSHPolicy = {
@@ -85,7 +84,8 @@ type RuntimePolicy = {
   debug: Boolean,
   monitor_violations: Boolean,
   expose_ports: [Port],
-  execution_model: Text
+  execution_model: Text,
+  config_source: ?Text
 }
 
 enum ConfigError

@@ -38,28 +38,28 @@ feature RunCommandInSandbox
     MUST run only the command prepared by Ranch's initialized sandbox runtime.
     MUST execute the command within Ranch's macOS or Linux OS sandbox enforcement backend.
     MUST route live-approvable network traffic through the Ranch gate whose rules can update during the run.
-    MUST preserve command argument boundaries and MUST use a documented, safely quoted execution form when a shell is required.
+    MUST preserve argv element boundaries and MUST NOT invoke a shell by default.
     MUST pass the configured working directory to the child process.
-    MUST inherit interactive stdin, stdout, and stderr for the initial CLI execution mode.
+    MUST inherit stdin, stdout, and stderr directly in the raw CLI milestone.
+    MUST defer the terminal interface milestone until after the raw runner and event APIs are stable.
     MUST return the child exit code and distinguish it from setup and sandbox errors.
     MUST apply configured port exposures before initializing Ranch enforcement components.
     MUST release Ranch enforcement resources after success, failure, and cancellation.
     MUST propagate cancellation to the child process and wait for its termination.
     MUST NOT start a command when config validation, policy planning, platform checks, helper setup, or enforcement initialization fails.
+    MUST use JSON settings with explicit-path, nearest-project, then user-config precedence; the selected file replaces rather than merges with lower-priority files.
+    MUST use a restrictive built-in policy if no settings file exists.
+    MUST keep denial events and live grants in memory for the active session; persistent grants require explicit approval and are deferred from the raw milestone.
+    MUST defer UI supervision while keeping structured denial events available to future review interfaces.
     MUST remove environment variables that can inject host libraries into child processes, including LD_* and DYLD_* variables where applicable.
     MUST report Ranch enforcement limitations applicable to the selected platform and runtime mode.
 
-  question command-shape
-    Should the first command interface accept argv only, a shell command string, or both?
-    This blocks exact quoting semantics and command-policy preflight boundaries.
+  MUST accept a command as argv after `--` and MUST NOT interpret it through a shell by default.
+  MUST NOT accept raw shell command strings in the initial CLI milestone.
 
-  question interactive-mode
-    Should the initial Ranch release provide direct terminal execution only, or wait for the embedded PTY and Bubble Tea review cockpit?
-    This blocks TTY ownership, signal forwarding, and the implementation milestone boundary.
-
-  question policy-and-gate-process-boundary
-    Which network gate protocol and process boundary should Ranch use so approval updates reach the running gate without granting the sandboxed process control over its policy?
-    This blocks IPC, gate ownership, and the trust boundary.
+  MUST forward process termination signals and preserve the child exit status in the raw CLI milestone.
+  MUST use a Ranch-owned unprivileged gate process and a private Unix-domain control socket for the raw CLI milestone.
+  MUST keep the gate control socket inaccessible to the sandboxed child while allowing sandboxed network clients to reach the request proxy.
 
   sequence run-command
     +------+     +-------+     +-------+

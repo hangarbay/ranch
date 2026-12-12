@@ -28,7 +28,9 @@ feature RanchLiveNetworkGate
   MUST deny each request before approval when no matching grant exists.
   MUST allow the user to approve a blocked target by adding a grant while the agent process remains running.
   MUST apply a new session grant to the next matching request without restarting the agent or OS sandbox.
-  MUST scope session grants to the active Ranch session unless an explicit persistent approval action is selected.
+  MUST default approved grants to the active session and discard them when that session ends.
+  MUST require explicit confirmation for project or user grants, which are deferred from the raw CLI milestone.
+  MUST reject project or user scope requests in the raw CLI milestone.
   MUST evaluate hard-deny rules before allow grants.
   MUST NOT permit a grant to match a broader target than the approved target without an explicit broader-scope confirmation.
   MUST preserve the first blocked attempt as a denial event even when a later request is granted.
@@ -36,6 +38,8 @@ feature RanchLiveNetworkGate
   MUST NOT allow the sandboxed process to modify gate grants directly.
   MUST reject new grants after the session has terminated.
   MUST make grant updates atomic with respect to concurrent requests.
+  MUST receive control messages only through a private Ranch-owned Unix-domain socket that the sandboxed child cannot access.
+  MUST expose request proxy listeners only through loopback endpoints available inside the sandbox.
 
   operation Decide(request: GateRequest) -> GateDecision
     MUST return Denied and emit a review event when no grant matches.

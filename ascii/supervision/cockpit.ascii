@@ -91,17 +91,13 @@ feature SuperviseAgent
   MUST label unavailable macOS and Linux platform-monitor feeds as unsupported rather than implying coverage.
   SHOULD keep review key handling separate from keys sent to the embedded agent.
 
-  question ranch-enforcement-scope
-    Which documented reference behaviors are required in Ranch's first release, and which should be deferred?
-    MUST resolve this question before defining the initial feature set and acceptance criteria.
+  MUST deliver raw CLI execution, Ranch-owned JSON configuration, command preflight, network proxy/gate, macOS and Linux enforcement foundations, and cleanup before adding a TUI.
+  MUST defer Bubble Tea and bloom UI, embedded PTY rendering, and interactive event review until the raw runner and event APIs are stable.
 
-  question ranch-configuration
-    Which configuration format, precedence rules, defaults, migration behavior, and policy schema should Ranch own?
-    MUST resolve this question before defining the user-facing configuration contract or persistence model.
+  MUST use strict JSON configuration, explicit-path/project/user precedence, a restrictive built-in default, and no project/user merge in the initial version.
 
-  question gate-scope-default
-    Should network approvals default to the active session, or require explicit selection among session, project, and user scopes?
-    MUST resolve this question before defining approval prompts and persistence.
+  MUST default network approvals to the active session.
+  MUST require an explicit scope selection before persisting a project-wide or user-wide grant.
 
   operation Start(command: RanchCommand) -> RanchSessionResult
     MUST return AgentStartFailed if the agent process cannot be started after sandbox initialization.
