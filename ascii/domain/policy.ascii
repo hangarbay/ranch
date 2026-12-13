@@ -36,7 +36,7 @@ type NetworkPolicy = {
   allow_all_unix_sockets: Boolean,
   allow_local_binding: Boolean,
   allow_local_outbound: ?Boolean,
-  allow_local_outbound_ports: [Port],
+  local_outbound_ports: [Port],
   upstream_http_proxy: ?Text,
   grey_zone_action: GreyZoneAction
 }
@@ -55,8 +55,7 @@ type CommandPolicy = {
   allow: [CommandPattern],
   deny: [CommandPattern],
   use_defaults: Boolean,
-  runtime_exec_policy: RuntimeExecPolicy,
-  use_default_denies: Boolean
+  runtime_exec_policy: RuntimeExecPolicy
 }
 
 type SSHPolicy = {
@@ -93,8 +92,6 @@ enum ConfigError
   InvalidPolicy
   UnsupportedSetting
   ConfigNotFound
-  ConfigCycle
-  ConfigDepthExceeded
 
 type PolicyDecision = {
   allowed: Boolean,

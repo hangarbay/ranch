@@ -28,6 +28,7 @@ feature ConfigureRanchEnforcement
     MUST set network access to deny-by-default when the allowed-domain list is empty.
     MUST resolve Ranch configuration from an explicit file, nearest project file, then user file, using the first existing source without merging.
     MUST reject unsupported operating systems and unavailable enforcement prerequisites.
+    MUST validate each backend's emitted OS policy with host integration tests before claiming enforcement coverage.
     MUST complete all required enforcement setup before starting the command.
     MUST release every started service and platform resource after success, failure, or cancellation.
     MUST NOT silently downgrade an unavailable enforcement feature.

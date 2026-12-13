@@ -25,8 +25,6 @@ feature LoadRanchConfig
   MUST reject unknown keys, invalid types, and invalid policy combinations with InvalidPolicy.
   MUST apply documented Ranch defaults before constructing Ranch-owned enforcement plans.
   MUST NOT mutate source configuration files while loading.
-  MUST detect recursive includes and return ConfigCycle.
-  MUST return ConfigDepthExceeded when the configured include chain exceeds 10 files.
   MUST preserve rule order where a policy field is order-sensitive.
   MUST reject a valid Ranch setting when no Ranch enforcement component supports it.
   MUST use the selected file as a complete configuration and MUST NOT merge user and project files.

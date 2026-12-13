@@ -29,6 +29,7 @@ feature FilterNetworkAccess
     MUST apply configured Linux local-outbound port restrictions where applicable.
     MUST treat allowed_domains containing "*" as relaxed network mode and report its direct-network bypass limitation.
     MUST forward grey-zone HTTP traffic only when policy selects Proxy and configures an HTTP upstream proxy.
+    MUST NOT allow a configured domain unless Ranch's gate and OS routing prevent direct-network bypass.
     MUST route live-approvable requests through the Ranch-owned gate so a subsequent matching request can pass after user approval without process restart.
     MUST deny direct network connections outside Ranch proxy enforcement unless relaxed network mode is explicitly configured.
     MUST keep explicitly denied domains blocked when grey-zone proxying is enabled.

@@ -33,6 +33,8 @@ feature RunCommandInSandbox
   input: RunRequest
   output: RunResult
 
+  MUST NOT configure network allow policy until Ranch gate listeners and OS-level network routing are both ready.
+
   operation Run(request: RunRequest) -> RunResult
     MUST validate the Ranch command policy before constructing the sandboxed command.
     MUST run only the command prepared by Ranch's initialized sandbox runtime.

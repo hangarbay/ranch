@@ -22,8 +22,9 @@ feature ApplyPlatformSandbox
 
   MUST implement OS sandbox construction within Ranch's platform backends.
   MUST restrict the initial support target to macOS and Linux; other platforms return UnsupportedPlatform before child launch.
+  MUST apply the macOS sandbox using sandbox-exec with a generated profile supplied through the -f profile-file form.
   MUST report unsupported platforms and missing platform prerequisites before launching the child.
-  MUST independently implement and validate macOS Seatbelt and Linux namespace, filesystem, network, and syscall enforcement capabilities selected for Ranch.
+  MUST implement and host-integration-test the Seatbelt profile before claiming macOS enforcement coverage.
   MUST report missing Linux executables or kernel capabilities by name and refuse to launch when required enforcement is unavailable.
   MUST report that runtime capabilities vary by OS version, kernel, and container environment.
   MUST NOT claim this sandbox is a security boundary against determined hostile code beyond the stated threat model.
